@@ -9,16 +9,56 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FORMULAE_DIR="$SCRIPT_DIR/../homebrew/custom-formulae"
 CASKS_DIR="$SCRIPT_DIR/../homebrew/custom-casks"
 
+# Local tap name used to host custom formulae/casks
+LOCAL_TAP="dotfiles/custom"
+
+setup_local_tap() {
+    if ! brew tap | grep -q "^${LOCAL_TAP}$"; then
+        info "Creating local tap: $LOCAL_TAP"
+        brew tap-new "$LOCAL_TAP" --no-git
+    fi
+
+    local tap_dir
+    tap_dir="$(brew --repository)/Library/Taps/dotfiles/homebrew-custom"
+
+    # Sync custom formulae into the tap
+    if [ -d "$FORMULAE_DIR" ]; then
+        mkdir -p "$tap_dir/Formula"
+        for file in "$FORMULAE_DIR"/*.rb; do
+            [ -e "$file" ] || continue
+            cp -f "$file" "$tap_dir/Formula/"
+        done
+    fi
+
+    # Sync custom casks into the tap
+    if [ -d "$CASKS_DIR" ]; then
+        mkdir -p "$tap_dir/Casks"
+        for file in "$CASKS_DIR"/*.rb; do
+            [ -e "$file" ] || continue
+            cp -f "$file" "$tap_dir/Casks/"
+        done
+    fi
+}
+
 install_custom() { # Function to install custom formulas and casks
     package_name=$1
     is_cask=$2
 
     if $is_cask && [ -f "$CASKS_DIR/$package_name.rb" ]; then
         info "Installing custom cask: $package_name"
-        brew install --force --cask "$CASKS_DIR/$package_name.rb"
+        brew install --force --cask "$LOCAL_TAP/$package_name"
     elif ! $is_cask && [ -f "$FORMULAE_DIR/$package_name.rb" ]; then
+        # If the formula is already installed from another tap (e.g. homebrew/core),
+        # uninstall it first to avoid tap conflicts.
+        local installed_tap
+        installed_tap=$(brew info "$package_name" 2>/dev/null | grep -oE '[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+' | head -1)
+        if [ -n "$installed_tap" ] && [ "$installed_tap" != "$LOCAL_TAP" ] && brew list "$package_name" &>/dev/null; then
+            warning "Uninstalling $package_name from $installed_tap to avoid tap conflict..."
+            brew uninstall --ignore-dependencies "$package_name"
+        fi
+
         info "Installing custom formula: $package_name"
-        brew install "$FORMULAE_DIR/$package_name.rb"
+        brew install "$LOCAL_TAP/$package_name"
     else
         error "File not found for package: $package_name"
         exit 1
@@ -26,7 +66,9 @@ install_custom() { # Function to install custom formulas and casks
 }
 
 install_custom_formulae() {
-    # Get the list of custom formulae from FORMULAe_DIR
+    setup_local_tap
+
+    # Get the list of custom formulae from FORMULAE_DIR
     custom_formulae=()
     if [ -d "$FORMULAE_DIR" ]; then
         for file in "$FORMULAE_DIR"/*.rb; do

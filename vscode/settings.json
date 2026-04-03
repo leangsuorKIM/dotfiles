@@ -237,5 +237,8 @@
   "telemetry.telemetryLevel": "off",
   "aws.telemetry": false,
   "makefile.configureOnOpen": false,
-  "editor.accessibilitySupport": "on"
+  "editor.accessibilitySupport": "on",
+  "gitlens.ai.model": "vscode",
+  "gitlens.ai.vscode.model": "copilot:gpt-4.1",
+  "chat.mcp.gallery.enabled": true
 }
