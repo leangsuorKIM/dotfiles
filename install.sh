@@ -35,7 +35,7 @@ info "OSX System Defaults"
 info "===================="
 
 register_keyboard_shortcuts
-apply_osx_system_defaults
+# apply_osx_system_defaults
 
 printf "\n"
 info "===================="
